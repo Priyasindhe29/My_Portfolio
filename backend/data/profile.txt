@@ -1,0 +1,25 @@
+INTRODUCTION:
+Priya S is a Product Engineer at MathCo with experience in ReactJS and analytics.
+
+EDUCATION:
+Priya graduated with a Bachelor of Computer Applications (BCA).
+She focused on software development, data analytics, and product thinking.
+
+EXPERIENCE:
+- Product Engineer at MathCo (Jan 2025 – Present)
+- Started as an intern, converted to full-time in Aug 2025
+
+SKILLS:
+- ReactJS, JavaScript
+- Python, FastAPI
+- SQL, Power BI
+- Product & Data Analytics
+
+PROJECTS:
+Adidas Workforce Planner:
+Priya worked on a real-time workforce planning tool for Adidas.
+The solution reduced planning time from 4 hours to under 30 minutes.
+
+CAREER GOALS:
+Interested in Product Analyst roles.
+Open to working in Germany in the future.
