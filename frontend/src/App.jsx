@@ -63,7 +63,7 @@ function App() {
     setIsLoading(true);
 
     try {
-      const API_URL = import.meta.env.VITE_API_URL || "hopeful-sparkle-production-ff7a.up.railway.app";
+      const API_URL = import.meta.env.VITE_API_URL || "https://hopeful-sparkle-production-ff7a.up.railway.app";
       const res = await fetch(`${API_URL}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
