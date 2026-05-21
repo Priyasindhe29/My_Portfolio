@@ -63,7 +63,8 @@ function App() {
     setIsLoading(true);
 
     try {
-      const res = await fetch("http://127.0.0.1:8000/chat", {
+      const API_URL = import.meta.env.VITE_API_URL || "hopeful-sparkle-production-ff7a.up.railway.app";
+      const res = await fetch(`${API_URL}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: userMsg }),

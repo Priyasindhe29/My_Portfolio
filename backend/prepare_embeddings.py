@@ -9,15 +9,21 @@ from sentence_transformers import SentenceTransformer
 # ---------------------------------------------------------------
 # Setup
 # ---------------------------------------------------------------
+import logging
+
 LOG_FILE = os.path.join(os.path.dirname(__file__), "embedding.log")
 
-def log(msg):
-    with open(LOG_FILE, "a", encoding="utf-8") as f:
-        f.write(str(msg) + "\n")
-    print(msg)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    handlers=[
+        logging.FileHandler(LOG_FILE, mode="w", encoding="utf-8"),
+        logging.StreamHandler()
+    ]
+)
+logger = logging.getLogger(__name__)
 
-with open(LOG_FILE, "w", encoding="utf-8") as f:
-    f.write("Starting SEMANTIC embedding process...\n")
+logger.info("Starting SEMANTIC embedding process...")
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 ENV_PATH = os.path.join(os.path.dirname(__file__), ".env")
@@ -31,10 +37,10 @@ VECTOR_STORE_PATH = os.path.join(DATA_DIR, "vector_store.json")
 def get_pdf_text():
     pdf_files = glob.glob(os.path.join(DATA_DIR, "*.pdf"))
     if not pdf_files:
-        log("No PDF found in data/ folder")
+        logger.warning("No PDF found in data/ folder")
         return None
     pdf_path = pdf_files[0]
-    log(f"Processing PDF: {pdf_path}")
+    logger.info(f"Processing PDF: {pdf_path}")
     try:
         reader = PdfReader(pdf_path)
         text = ""
@@ -44,7 +50,7 @@ def get_pdf_text():
                 text += extracted + "\n"
         return text
     except Exception as e:
-        log(f"Error reading PDF: {e}")
+        logger.error(f"Error reading PDF: {e}")
         return ""
 
 
@@ -101,24 +107,24 @@ def smart_chunk(text, max_chars=600, overlap_sentences=1):
 # Main
 # ---------------------------------------------------------------
 def create_embeddings():
-    log("Loading sentence-transformers model (all-MiniLM-L6-v2)...")
+    logger.info("Loading sentence-transformers model (all-MiniLM-L6-v2)...")
     model = SentenceTransformer("all-MiniLM-L6-v2")
-    log("Model loaded successfully.")
+    logger.info("Model loaded successfully.")
 
-    log("Reading resume PDF...")
+    logger.info("Reading resume PDF...")
     text = get_pdf_text()
     if not text:
-        log("No text extracted. Aborting.")
+        logger.warning("No text extracted. Aborting.")
         return
 
-    log(f"Extracted {len(text)} characters.")
+    logger.info(f"Extracted {len(text)} characters.")
 
     chunks = smart_chunk(text, max_chars=600, overlap_sentences=1)
-    log(f"Created {len(chunks)} smart chunks.\n")
+    logger.info(f"Created {len(chunks)} smart chunks.\n")
     for i, c in enumerate(chunks):
-        log(f"  Chunk {i+1} ({len(c)} chars): {c[:80]}...")
+        logger.info(f"  Chunk {i+1} ({len(c)} chars): {c[:80]}...")
 
-    log("\nGenerating semantic embeddings...")
+    logger.info("\nGenerating semantic embeddings...")
     embeddings = model.encode(chunks, show_progress_bar=True, normalize_embeddings=True)
 
     embeddings_data = []
@@ -131,9 +137,9 @@ def create_embeddings():
     with open(VECTOR_STORE_PATH, "w", encoding="utf-8") as f:
         json.dump(embeddings_data, f)
 
-    log(f"\nDone! Saved {len(embeddings_data)} semantic embeddings to:")
-    log(f"  {VECTOR_STORE_PATH}")
-    log(f"  Embedding dimensions: {len(embeddings_data[0]['embedding'])}")
+    logger.info(f"\nDone! Saved {len(embeddings_data)} semantic embeddings to:")
+    logger.info(f"  {VECTOR_STORE_PATH}")
+    logger.info(f"  Embedding dimensions: {len(embeddings_data[0]['embedding'])}")
 
 
 if __name__ == "__main__":

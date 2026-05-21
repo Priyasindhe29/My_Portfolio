@@ -8,17 +8,25 @@ import requests
 from dotenv import load_dotenv
 from pathlib import Path
 
+import logging
+
 # ----------------------------
 # Setup & Config
 # ----------------------------
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
+logger = logging.getLogger("backend.main")
+
 VECTOR_STORE_PATH = BASE_DIR / "data" / "vector_store.json"
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 if not GROQ_API_KEY:
-    print("WARNING: GROQ_API_KEY not found in .env!")
+    logger.warning("GROQ_API_KEY not found in .env!")
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_HEADERS = {
@@ -28,9 +36,11 @@ GROQ_HEADERS = {
 
 app = FastAPI(title="Priya Portfolio RAG API")
 
+ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "*").split(",")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -39,14 +49,16 @@ app.add_middleware(
 # ----------------------------
 # Load Sentence Transformer (once at startup)
 # ----------------------------
-print("Loading sentence-transformers model...")
+EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+
+logger.info("Loading sentence-transformers model...")
 try:
     from sentence_transformers import SentenceTransformer
-    _embed_model = SentenceTransformer("all-MiniLM-L6-v2")
-    print("Semantic embedding model loaded.")
+    _embed_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
+    logger.info("Semantic embedding model loaded.")
 except Exception as e:
     _embed_model = None
-    print(f"WARNING: Could not load sentence-transformers: {e}")
+    logger.error(f"Could not load sentence-transformers: {e}")
 
 
 def get_query_embedding(text: str):
@@ -57,7 +69,7 @@ def get_query_embedding(text: str):
         vec = _embed_model.encode(text, normalize_embeddings=True)
         return vec.tolist()
     except Exception as e:
-        print(f"Embedding error: {e}")
+        logger.error(f"Embedding error: {e}")
         return []
 
 
@@ -66,14 +78,14 @@ def get_query_embedding(text: str):
 # ----------------------------
 def load_vectors():
     if not VECTOR_STORE_PATH.exists():
-        print("WARNING: vector_store.json not found. Run prepare_embeddings.py first.")
+        logger.warning("vector_store.json not found. Run prepare_embeddings.py first.")
         return []
     with open(VECTOR_STORE_PATH, "r", encoding="utf-8") as f:
         data = json.load(f)
-    print(f"Loaded {len(data)} semantic vectors from store.")
+    logger.info(f"Loaded {len(data)} semantic vectors from store.")
     return data
 
-VECTOR_DB = load_vectors()
+VECTOR_DB: list[dict] = load_vectors()
 
 
 def cosine_similarity(vec1, vec2):
@@ -105,7 +117,7 @@ def find_relevant_context(query: str, top_k: int = 4) -> str:
     scored.sort(key=lambda x: x[0], reverse=True)
 
     # Log top scores for debugging
-    print(f"Top scores for '{query[:40]}': {[round(s,3) for s,_ in scored[:top_k]]}")
+    logger.debug(f"Top scores for '{query[:40]}': {[round(s,3) for s,_ in scored[:top_k]]}")
 
     return "\n\n---\n\n".join(text for _, text in scored[:top_k])
 
@@ -139,10 +151,10 @@ def chat_with_groq(user_message: str, context: str) -> str:
         response = requests.post(GROQ_API_URL, headers=GROQ_HEADERS, json=payload, timeout=30)
         if response.status_code == 200:
             return response.json()["choices"][0]["message"]["content"].strip()
-        print(f"Groq error {response.status_code}: {response.text[:200]}")
+        logger.error(f"Groq error {response.status_code}: {response.text[:200]}")
         return None
     except Exception as e:
-        print(f"Groq exception: {e}")
+        logger.error(f"Groq exception: {e}")
         return None
 
 
@@ -161,8 +173,8 @@ def root():
     return {
         "status": "running",
         "vectors_loaded": len(VECTOR_DB),
-        "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
-        "chat_model": "groq/llama3-8b-8192"
+        "embedding_model": EMBEDDING_MODEL_NAME,
+        "chat_model": "groq/llama-3.3-70b-versatile"
     }
 
 @app.get("/health")
@@ -192,10 +204,9 @@ def chat_endpoint(request: ChatRequest):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error in /chat: {e}")
+        logger.error(f"Error in /chat: {e}", exc_info=True)
         return {"response": "Sorry, an error occurred. Please try again."}
-
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=8080)
